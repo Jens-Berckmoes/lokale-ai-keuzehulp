@@ -244,9 +244,13 @@ def main():
     print(f"  • Vrije opslag : {hw['free_disk_gb']} GB")
 
     if not hw["has_ollama"]:
-        print("\n⚠️  Ollama is nog niet gevonden op deze pc.")
-        print("   Download Ollama gratis via: https://ollama.com/download")
-        print("   Je kunt hieronder alvast bekijken welke modellen bij jouw pc passen.\n")
+        print("\n⚠️  Ollama is niet gevonden op deze pc.")
+        print("   Gelieve Ollama eerst te installeren via https://ollama.com/download alvorens verder te gaan.")
+        print("   Ga je toch verder, dan krijg je enkel modeladvies en worden er geen Ollama-commando's gegeven of uitgevoerd.")
+        cont = input("Toch doorgaan voor enkel modeladvies? (j/N): ").strip().lower()
+        if cont != "j":
+            print("\nTot zo! Installeer eerst Ollama en start keuzehulp.py daarna opnieuw.")
+            return
     else:
         check_weekly_update(config, hw, state)
 
@@ -284,13 +288,17 @@ def main():
         print(f"#{idx}  {m['name']}  (min. ~{m['min_vram_gb']} GB geheugen)")
         print(f"    {m['summary']}")
         print(f"    💡 Tip: {m['pro_tip']}")
-        print(f"    Commando: ollama pull {m['ollama_tag']}\n")
+        if hw["has_ollama"]:
+            print(f"    Commando: ollama pull {m['ollama_tag']}")
+        print()
 
     if hw["has_ollama"] and ranked:
         pick = input(f"Wil je er meteen eentje proberen? Kies 1-{len(ranked)} om te installeren (of Enter om te stoppen): ").strip()
         if pick.isdigit() and 1 <= int(pick) <= len(ranked):
             chosen = ranked[int(pick) - 1]
             install_model(chosen, state, config)
+    elif not hw["has_ollama"]:
+        print("ℹ️  Installeer Ollama via https://ollama.com/download en start keuzehulp.py opnieuw om een model te downloaden.")
 
 
 if __name__ == "__main__":
