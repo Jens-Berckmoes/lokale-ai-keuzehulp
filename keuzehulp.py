@@ -13,6 +13,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 MODELS_FILE = BASE_DIR / "models.json"
 STATE_FILE = Path.home() / ".ai-keuzehulp-state.json"
+REMOTE_MODELS_URL = "https://raw.githubusercontent.com/Jens-Berckmoes/lokale-ai-keuzehulp/main/models.json"
 
 CATEGORIES = {
     "1": ("code", "Snelle & slimme code"),
@@ -24,25 +25,27 @@ CATEGORIES = {
 
 
 def load_models_config():
-    if not MODELS_FILE.exists():
-        print(f"[Fout] {MODELS_FILE} niet gevonden. Zorg dat models.json in dezelfde map staat.")
-        sys.exit(1)
-    with open(MODELS_FILE, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    # Optioneel: haal nieuwere centrale models.json op als remote_url is ingevuld
-    remote_url = data.get("remote_url", "").strip()
+    remote_url = REMOTE_MODELS_URL.strip()
     if remote_url:
         try:
-            with urllib.request.urlopen(remote_url, timeout=4) as resp:
+            with urllib.request.urlopen(remote_url, timeout=5) as resp:
                 remote_data = json.loads(resp.read().decode("utf-8"))
-                if "models" in remote_data:
+                if isinstance(remote_data, dict) and "models" in remote_data:
                     with open(MODELS_FILE, "w", encoding="utf-8") as f:
                         json.dump(remote_data, f, indent=2, ensure_ascii=False)
                     return remote_data
         except Exception:
-            pass  # Val stil terug op lokale models.json
-    return data
+            pass  # Val stil terug op lokale cache als offline of URL onbereikbaar is
+
+    if MODELS_FILE.exists():
+        with open(MODELS_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    print(
+        f"[Fout] Kon de modellijst niet ophalen via {REMOTE_MODELS_URL} "
+        f"en geen lokale cache gevonden op {MODELS_FILE}."
+    )
+    sys.exit(1)
 
 
 def load_state():
