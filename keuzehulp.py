@@ -217,12 +217,19 @@ def install_model(model, state, config):
 
     res = subprocess.run(["ollama", "pull", tag])
     if res.returncode == 0:
-        print(f"\n✅ Klaar! Start direct met: ollama run {tag}")
+        print(f"\n✅ Klaar! {model['name']} is geïnstalleerd.")
         print(f"💡 Pro-tip: {model['pro_tip']}\n")
         state["active_model_tag"] = tag
         state["active_category"] = model["category"]
         state["last_update_check"] = datetime.now().isoformat()
         save_state(state)
+
+        run_now = input("Wil je het model nu direct starten in de terminal? (j/N): ").strip().lower()
+        if run_now == "j":
+            print(f"Starten van {tag}... (typ '/bye' om af te sluiten)\n")
+            subprocess.run(["ollama", "run", tag])
+        else:
+            print(f"Prima! Je kunt het later altijd starten met: ollama run {tag}\n")
     else:
         print("\n[Fout] Downloaden via Ollama is mislukt. Controleer of de Ollama-app draait.")
 
