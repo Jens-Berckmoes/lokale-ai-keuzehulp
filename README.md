@@ -11,3 +11,5 @@ Met deze tool ontdek je binnen 30 seconden welke lokale AI-modellen soepel op jo
 2. Start de keuzehulp:
    ```bash
    python keuzehulp.py
+   ```
+3. Kies je gewenste categorie en ontvang direct een passend modeladvies op basis van jouw hardware.
