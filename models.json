@@ -1,0 +1,122 @@
+{
+  "version": "2026.12.1",
+  "remote_url": "",
+  "general_tips": [
+    "Koppel Ollama aan VS Code of JetBrains met de gratis 'Continue'-extensie voor lokale autocomplete.",
+    "Alles wat je lokaal draait blijft 100% op je eigen laptop — ideaal voor gevoelige code, klantdata of notities.",
+    "Je kunt ook multimodale modellen gebruiken om screenshots van foutmeldingen of UI-schetsen te analyseren.",
+    "Geen zin in de terminal? Installeer Open WebUI of LM Studio om een ChatGPT-achtige interface bovenop Ollama te zetten."
+  ],
+  "models": [
+    {
+      "id": "qwen2.5-coder-7b-q6",
+      "ollama_tag": "qwen2.5-coder:7b-instruct-q6_K",
+      "name": "Qwen 2.5 Coder 7B (Q6)",
+      "category": "code",
+      "min_vram_gb": 6,
+      "speed_score": 10,
+      "quality_score": 7,
+      "summary": "Razendsnelle code-assistent op hoge precisie (Q6). Ideaal voor directe autocomplete en snelle vragen.",
+      "pro_tip": "Perfect als snelle autocomplete-motor in VS Code via de Continue-extensie."
+    },
+    {
+      "id": "qwen2.5-coder-14b-q4",
+      "ollama_tag": "qwen2.5-coder:14b",
+      "name": "Qwen 2.5 Coder 14B (Q4)",
+      "category": "code",
+      "min_vram_gb": 10,
+      "speed_score": 8,
+      "quality_score": 9,
+      "summary": "Uitstekende balans tussen snelheid en diepgaand codebegrip voor refactoring en debugging.",
+      "pro_tip": "Plak gerust complete bestanden of stacktraces; dit model begrijpt grotere contexten moeiteloos."
+    },
+    {
+      "id": "qwen2.5-coder-32b-q4",
+      "ollama_tag": "qwen2.5-coder:32b",
+      "name": "Qwen 2.5 Coder 32B (Q4)",
+      "category": "code",
+      "min_vram_gb": 20,
+      "speed_score": 5,
+      "quality_score": 10,
+      "summary": "Topklasse voor complexe software-architectuur en lastige bugs. Past op zwaardere GPU's of Mac Pro/Max.",
+      "pro_tip": "Gebruik dit model als 'second opinion' bij architectuurkeuzes of code reviews."
+    },
+    {
+      "id": "llama3.1-8b-q6",
+      "ollama_tag": "llama3.1:8b-instruct-q6_K",
+      "name": "Llama 3.1 8B (Q6)",
+      "category": "intelligentie",
+      "min_vram_gb": 6,
+      "speed_score": 10,
+      "quality_score": 7,
+      "summary": "Vlotte allrounder voor samenvattingen, e-mails herschrijven en brainstormen op elke moderne laptop.",
+      "pro_tip": "Ideaal om lange vergadernotities of interne documenten snel en veilig samen te vatten."
+    },
+    {
+      "id": "gemma2-27b-q4",
+      "ollama_tag": "gemma2:27b",
+      "name": "Gemma 2 27B (Q4)",
+      "category": "intelligentie",
+      "min_vram_gb": 18,
+      "speed_score": 6,
+      "quality_score": 9,
+      "summary": "Sterk redeneer- en schrijfmodel voor diepgaande tekstanalyse en complexe vragen.",
+      "pro_tip": "Uitstekend voor het structureren van grote lappen ongestructureerde tekst naar heldere actiepunten."
+    },
+    {
+      "id": "qwen2.5-32b-q4",
+      "ollama_tag": "qwen2.5:32b",
+      "name": "Qwen 2.5 32B (Q4)",
+      "category": "intelligentie",
+      "min_vram_gb": 20,
+      "speed_score": 5,
+      "quality_score": 10,
+      "summary": "Zeer hoge algemene intelligentie, sterk in meertalige taken (ook Nederlands) en data-analyse.",
+      "pro_tip": "Je kunt Qwen 2.5 ook inzetten om JSON/CSV-data op te schonen of SQL-queries te schrijven."
+    },
+    {
+      "id": "llava-7b",
+      "ollama_tag": "llava:7b",
+      "name": "LLaVA 7B (Vision)",
+      "category": "foto",
+      "min_vram_gb": 6,
+      "speed_score": 9,
+      "quality_score": 7,
+      "summary": "Lokaal beeldherkenningsmodel: analyseert afbeeldingen, diagrammen en screenshots.",
+      "pro_tip": "Sleep een screenshot van een error of UI-design in de terminal (via Ollama) en vraag wat er misgaat."
+    },
+    {
+      "id": "llama3.2-vision-11b",
+      "ollama_tag": "llama3.2-vision:11b",
+      "name": "Llama 3.2 Vision 11B",
+      "category": "foto",
+      "min_vram_gb": 9,
+      "speed_score": 8,
+      "quality_score": 9,
+      "summary": "Scherpe beeldanalyse voor grafieken, facturen, schema's en UI-screenshots.",
+      "pro_tip": "Voor lokale beeldgeneratie (plaatjes maken) kun je daarnaast kijken naar ComfyUI of Fooocus met Flux."
+    },
+    {
+      "id": "whisper-voice-note",
+      "ollama_tag": "qwen2.5:7b",
+      "name": "Qwen 2.5 7B + Whisper CLI (Voice-to-Text workflow)",
+      "category": "voice",
+      "min_vram_gb": 6,
+      "speed_score": 9,
+      "quality_score": 8,
+      "summary": "Gebruik Whisper (lokaal) voor spraak-naar-tekst en Qwen 2.5 om je transcript direct om te zetten naar nette notulen.",
+      "pro_tip": "Tip: Neem een spraakmemo op -> laat Whisper deze lokaal uittypen -> laat dit model er direct een mail of samenvatting van maken."
+    },
+    {
+      "id": "music-audio-note",
+      "ollama_tag": "qwen2.5-coder:7b",
+      "name": "Audio/Muziek Starter (Python + Audiocraft/Bark)",
+      "category": "muziek",
+      "min_vram_gb": 8,
+      "speed_score": 7,
+      "quality_score": 8,
+      "summary": "Ollama draait tekst/vision-modellen; gebruik dit model om direct een lokaal Python-script te genereren voor Meta AudioCraft (muziek) of Bark (stem).",
+      "pro_tip": "Vraag het model: 'Schrijf een lokaal Python-script met HuggingFace transformers om muziek te genereren met MusicGen-small'."
+    }
+  ]
+}
