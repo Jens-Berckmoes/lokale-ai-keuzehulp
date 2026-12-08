@@ -3,9 +3,9 @@
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODELS_FILE="$SCRIPT_DIR/models.json"
+MODELS_FILE="$SCRIPT_DIR/internals/models.json"
 STATE_FILE="$HOME/.ai-keuzehulp-state.json"
-REMOTE_MODELS_URL="https://raw.githubusercontent.com/Jens-Berckmoes/lokale-ai-keuzehulp/main/models.json"
+REMOTE_MODELS_URL="https://raw.githubusercontent.com/Jens-Berckmoes/lokale-ai-keuzehulp/main/internals/models.json"
 
 # --- 1. Modellijst ophalen (met lokale cache als vangnet) ---
 load_models_config() {

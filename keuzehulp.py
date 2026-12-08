@@ -10,9 +10,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-MODELS_FILE = BASE_DIR / "models.json"
+MODELS_FILE = BASE_DIR / "internals" / "models.json"
 STATE_FILE = Path.home() / ".ai-keuzehulp-state.json"
-REMOTE_MODELS_URL = "https://raw.githubusercontent.com/Jens-Berckmoes/lokale-ai-keuzehulp/main/models.json"
+REMOTE_MODELS_URL = "https://raw.githubusercontent.com/Jens-Berckmoes/lokale-ai-keuzehulp/main/internals/models.json"
 
 CATEGORIES = {
     "1": ("code", "Snelle & slimme code"),

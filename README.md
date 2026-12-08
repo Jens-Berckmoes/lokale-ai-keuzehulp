@@ -16,7 +16,7 @@ Voor elke categorie en voorkeur (*Snelheid* = `55%` RAM-budget, *Intelligentie* 
 ### Windows (zonder Python — dubbelklikken)
 1. Pak de `.zip` uit en open de map.
 2. Dubbelklik op **`keuzehulp.bat`**.
-   *(Dat bestand start automatisch `keuzehulp.ps1` zonder dat je PowerShell-commando's hoeft te typen.)*
+   *(Dat bestand start automatisch het onderliggende script uit `internals/` zonder dat je PowerShell-commando's hoeft te typen.)*
 
 ### macOS & Linux (Terminal — standaard aanwezig)
 1. Open **Terminal** in deze map.
@@ -30,3 +30,5 @@ Heb je Python 3 al geïnstalleerd, dan werkt ook:
 ```bash
 python keuzehulp.py
 ```
+
+> **Opmerking:** De map `internals/` bevat de beheerde modellijst (`models.json`) en het PowerShell-subscript. Daar hoef je als gebruiker niets in aan te passen.

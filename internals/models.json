@@ -1,6 +1,6 @@
 {
   "version": "2026.12.2",
-  "remote_url": "https://raw.githubusercontent.com/Jens-Berckmoes/lokale-ai-keuzehulp/main/models.json",
+  "remote_url": "https://raw.githubusercontent.com/Jens-Berckmoes/lokale-ai-keuzehulp/main/internals/models.json",
   "general_tips": [
     "Koppel Ollama aan VS Code of JetBrains met de gratis 'Continue'-extensie voor lokale autocomplete.",
     "Alles wat je lokaal draait blijft 100% op je eigen laptop — ideaal voor gevoelige code, klantdata of notities.",

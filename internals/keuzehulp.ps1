@@ -16,7 +16,7 @@ try {
 $BaseDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 $ModelsFile = Join-Path $BaseDir "models.json"
 $StateFile = Join-Path $HOME ".ai-keuzehulp-state.json"
-$RemoteModelsUrl = "https://raw.githubusercontent.com/Jens-Berckmoes/lokale-ai-keuzehulp/main/models.json"
+$RemoteModelsUrl = "https://raw.githubusercontent.com/Jens-Berckmoes/lokale-ai-keuzehulp/main/internals/models.json"
 
 $Categories = [ordered]@{
     "1" = @{ Key = "code";          Label = "Snelle & slimme code" }
