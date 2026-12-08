@@ -108,11 +108,9 @@ scan_hardware() {
     [ -n "$FREE_DISK_GB" ] || FREE_DISK_GB="0.0"
 
     if [ "$IS_DEDICATED_GPU" -eq 1 ]; then
-        BUDGET_SPEED_GB="$(awk -v v="$VRAM_GB" 'BEGIN { printf "%.1f", v * 0.80 }')"
-        BUDGET_INTEL_GB="$(awk -v v="$VRAM_GB" 'BEGIN { printf "%.1f", v * 0.90 }')"
+        BUDGET_GB="$(awk -v v="$VRAM_GB" 'BEGIN { printf "%.1f", v * 0.90 }')"
     else
-        BUDGET_SPEED_GB="$(awk -v r="$RAM_GB" 'BEGIN { printf "%.1f", r * 0.55 }')"
-        BUDGET_INTEL_GB="$(awk -v r="$RAM_GB" 'BEGIN { printf "%.1f", r * 0.65 }')"
+        BUDGET_GB="$(awk -v r="$RAM_GB" 'BEGIN { printf "%.1f", r * 0.65 }')"
     fi
 
     if command -v ollama >/dev/null 2>&1; then
@@ -413,7 +411,7 @@ check_weekly_update() {
     save_state "$STATE_TAG" "$STATE_CATEGORY" "$(date +"%Y-%m-%dT%H:%M:%S")"
 
     local best_line
-    best_line="$(select_trio_tsv "$STATE_CATEGORY" "$BUDGET_INTEL_GB" "2" | grep -v '^FALLBACK' | head -n 1 || true)"
+    best_line="$(select_trio_tsv "$STATE_CATEGORY" "$BUDGET_GB" "2" | grep -v '^FALLBACK' | head -n 1 || true)"
     [ -n "$best_line" ] || return 0
 
     local _role _id best_tag best_name _mem _why best_tip best_cat
@@ -467,9 +465,9 @@ else
     echo "  • GPU          : $GPU_NAME"
 fi
 if [ "$IS_DEDICATED_GPU" -eq 1 ]; then
-    echo "  • Model-budget : ~$BUDGET_SPEED_GB GB (snelheid, 80% VRAM) / ~$BUDGET_INTEL_GB GB (intelligentie, 90% VRAM)"
+    echo "  • Model-budget : ~$BUDGET_GB GB beschikbaar (90% VRAM)"
 else
-    echo "  • Model-budget : ~$BUDGET_SPEED_GB GB (snelheid, 55% RAM) / ~$BUDGET_INTEL_GB GB (intelligentie, 65% RAM)"
+    echo "  • Model-budget : ~$BUDGET_GB GB beschikbaar (65% RAM)"
 fi
 echo "  • Vrije opslag : $FREE_DISK_GB GB"
 
@@ -507,22 +505,7 @@ case "$cat_choice" in
     *) CATEGORY_KEY="code";          CATEGORY_LABEL="Snelle & slimme code" ;;
 esac
 
-echo ""
-echo "[3] Wat vind je belangrijker?"
-echo "  1. Maximale snelheid (direct antwoord, budget max. ~$BUDGET_SPEED_GB GB)"
-echo "  2. Hoogste slimheid & kwaliteit (mag iets rustiger denken, budget max. ~$BUDGET_INTEL_GB GB)"
-printf "Kies 1 of 2 [standaard 2]: "
-read -r pref
-if [ "$pref" = "1" ]; then
-    BUDGET_GB="$BUDGET_SPEED_GB"
-    PREF_LABEL="Snelheid"
-else
-    pref="2"
-    BUDGET_GB="$BUDGET_INTEL_GB"
-    PREF_LABEL="Intelligentie"
-fi
-
-TRIO_RAW="$(select_trio_tsv "$CATEGORY_KEY" "$BUDGET_GB" "$pref")"
+TRIO_RAW="$(select_trio_tsv "$CATEGORY_KEY" "$BUDGET_GB" "2")"
 
 if echo "$TRIO_RAW" | grep -q '^FALLBACK'; then
     echo ""
@@ -552,7 +535,7 @@ done <<< "$TRIO_RAW"
 
 COUNT="${#TRIO_TAGS[@]}"
 echo ""
-echo "🏆 Top $COUNT voor '$CATEGORY_LABEL' — voorkeur: $PREF_LABEL (max. ~$BUDGET_GB GB):"
+echo "🏆 Top $COUNT voor '$CATEGORY_LABEL' op jouw pc (max. ~$BUDGET_GB GB):"
 echo "----------------------------------------------------------------"
 
 for ((i=0; i<COUNT; i++)); do

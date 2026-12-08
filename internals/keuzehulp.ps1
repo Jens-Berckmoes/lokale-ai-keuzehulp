@@ -135,11 +135,9 @@ function Scan-Hardware {
     } catch {}
 
     if ($isDedicatedGpu) {
-        $budgetSpeedGb = [math]::Round($vramGb * 0.80, 1)
-        $budgetIntelGb = [math]::Round($vramGb * 0.90, 1)
+        $budgetGb = [math]::Round($vramGb * 0.90, 1)
     } else {
-        $budgetSpeedGb = [math]::Round($ramGb * 0.55, 1)
-        $budgetIntelGb = [math]::Round($ramGb * 0.65, 1)
+        $budgetGb = [math]::Round($ramGb * 0.65, 1)
     }
 
     $hasOllama = $null -ne (Get-Command ollama -ErrorAction SilentlyContinue)
@@ -150,27 +148,20 @@ function Scan-Hardware {
         gpu_name         = $gpuName
         vram_gb          = $vramGb
         is_dedicated_gpu = $isDedicatedGpu
-        budget_speed_gb  = $budgetSpeedGb
-        budget_intel_gb  = $budgetIntelGb
+        budget_gb        = $budgetGb
         free_disk_gb     = $freeDiskGb
         has_ollama       = $hasOllama
     }
 }
 
-function Sort-Models($Models, $Pref) {
-    if ($Pref -eq "1") {
-        return @($Models | Sort-Object -Property `
-            @{ Expression = { [int]$_.speed_score }; Descending = $true }, `
-            @{ Expression = { [int]$_.quality_score }; Descending = $true }, `
-            @{ Expression = { Get-MinMemoryGb $_ }; Descending = $false })
-    }
+function Sort-Models($Models) {
     return @($Models | Sort-Object -Property `
         @{ Expression = { [int]$_.quality_score }; Descending = $true }, `
         @{ Expression = { [int]$_.speed_score }; Descending = $true }, `
         @{ Expression = { Get-MinMemoryGb $_ }; Descending = $true })
 }
 
-function Select-RoleTrio($Matching, $Pref) {
+function Select-RoleTrio($Matching) {
     $trio = New-Object System.Collections.ArrayList
     $used = @{}
 
@@ -178,7 +169,7 @@ function Select-RoleTrio($Matching, $Pref) {
 
     # 1. Aanbevolen
     $recPool = @($Matching | Where-Object { $_.role_badge -eq "recommended" })
-    $rec = if ($recPool.Count -gt 0) { (Sort-Models $recPool $Pref)[0] } else { (Sort-Models $Matching $Pref)[0] }
+    $rec = if ($recPool.Count -gt 0) { (Sort-Models $recPool)[0] } else { (Sort-Models $Matching)[0] }
     [void]$trio.Add(@{ Role = "⭐ Aanbevolen"; Model = $rec })
     $used[$rec.id] = $true
 
@@ -221,7 +212,7 @@ function Select-RoleTrio($Matching, $Pref) {
 
     # Aanvullen tot 3 indien mogelijk
     if ($trio.Count -lt 3) {
-        $rest = Sort-Models @($Matching | Where-Object { -not $used.ContainsKey($_.id) }) $Pref
+        $rest = Sort-Models @($Matching | Where-Object { -not $used.ContainsKey($_.id) })
         foreach ($m in $rest) {
             [void]$trio.Add(@{ Role = "🔹 Alternatief"; Model = $m })
             $used[$m.id] = $true
@@ -302,11 +293,11 @@ function Check-WeeklyUpdate($Config, $Hw, $State) {
     Save-State $State
 
     $candidates = @($Config.models | Where-Object {
-        $_.category -eq $category -and (Get-MinMemoryGb $_) -le $Hw.budget_intel_gb
+        $_.category -eq $category -and (Get-MinMemoryGb $_) -le $Hw.budget_gb
     })
     if ($candidates.Count -eq 0) { return }
 
-    $best = (Sort-Models $candidates "2")[0]
+    $best = (Sort-Models $candidates)[0]
     if ($best.ollama_tag -ne $installedTag) {
         Write-Host "Er is een beter/nieuwer model beschikbaar voor jouw categorie ($category):"
         Write-Host "  Huidig model : $installedTag"
@@ -350,9 +341,9 @@ if ($hw.vram_gb -gt 0) {
     Write-Host "  • GPU          : $($hw.gpu_name)"
 }
 if ($hw.is_dedicated_gpu) {
-    Write-Host "  • Model-budget : ~$($hw.budget_speed_gb) GB (snelheid, 80% VRAM) / ~$($hw.budget_intel_gb) GB (intelligentie, 90% VRAM)"
+    Write-Host "  • Model-budget : ~$($hw.budget_gb) GB beschikbaar (90% VRAM)"
 } else {
-    Write-Host "  • Model-budget : ~$($hw.budget_speed_gb) GB (snelheid, 55% RAM) / ~$($hw.budget_intel_gb) GB (intelligentie, 65% RAM)"
+    Write-Host "  • Model-budget : ~$($hw.budget_gb) GB beschikbaar (65% RAM)"
 }
 Write-Host "  • Vrije opslag : $($hw.free_disk_gb) GB"
 
@@ -364,7 +355,7 @@ if (-not $hw.has_ollama) {
     $cont = (Read-Host "Toch doorgaan voor enkel modeladvies? (j/N)").Trim().ToLower()
     if ($cont -ne "j") {
         Write-Host ""
-        Write-Host "Tot zo! Installeer eerst Ollama en start keuzehulp.ps1 daarna opnieuw."
+        Write-Host "Tot zo! Installeer eerst Ollama en start keuzehulp.bat daarna opnieuw."
         exit 0
     }
 } else {
@@ -381,15 +372,7 @@ if (-not $Categories.Contains($catChoice)) { $catChoice = "1" }
 $categoryKey = $Categories[$catChoice].Key
 $categoryLabel = $Categories[$catChoice].Label
 
-Write-Host ""
-Write-Host "[3] Wat vind je belangrijker?"
-Write-Host "  1. Maximale snelheid (direct antwoord, budget max. ~$($hw.budget_speed_gb) GB)"
-Write-Host "  2. Hoogste slimheid & kwaliteit (mag iets rustiger denken, budget max. ~$($hw.budget_intel_gb) GB)"
-$pref = (Read-Host "Kies 1 of 2 [standaard 2]").Trim()
-if ($pref -ne "1") { $pref = "2" }
-
-$budgetGb = if ($pref -eq "1") { $hw.budget_speed_gb } else { $hw.budget_intel_gb }
-$prefLabel = if ($pref -eq "1") { "Snelheid" } else { "Intelligentie" }
+$budgetGb = $hw.budget_gb
 
 $matching = @($config.models | Where-Object {
     $_.category -eq $categoryKey -and (Get-MinMemoryGb $_) -le $budgetGb
@@ -404,10 +387,10 @@ if ($matching.Count -eq 0) {
     Write-Host "⚠️  Je geheugenbudget (~$budgetGb GB) is aan de krappe kant; hier is het lichtste beschikbare model:" -ForegroundColor Yellow
 }
 
-$trio = Select-RoleTrio $matching $pref
+$trio = Select-RoleTrio $matching
 
 Write-Host ""
-Write-Host "🏆 Top $($trio.Count) voor '$categoryLabel' — voorkeur: $prefLabel (max. ~$budgetGb GB):"
+Write-Host "🏆 Top $($trio.Count) voor '$categoryLabel' op jouw pc (max. ~$budgetGb GB):"
 Write-Host ("-" * 64)
 
 for ($i = 0; $i -lt $trio.Count; $i++) {
@@ -431,5 +414,5 @@ if ($hw.has_ollama -and $trio.Count -gt 0) {
         Install-Model $trio[$pickNum - 1].Model $state $config
     }
 } elseif (-not $hw.has_ollama) {
-    Write-Host "ℹ️  Installeer Ollama via https://ollama.com/download en start keuzehulp.ps1 opnieuw om een model te downloaden."
+    Write-Host "ℹ️  Installeer Ollama via https://ollama.com/download en start keuzehulp.bat opnieuw om een model te downloaden."
 }

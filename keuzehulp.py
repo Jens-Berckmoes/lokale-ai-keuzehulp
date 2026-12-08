@@ -142,15 +142,13 @@ def scan_hardware():
 
     free_disk_gb = round(shutil.disk_usage(Path.home()).free / (1024**3), 1)
 
-    # Geheugenbudget per voorkeur:
-    # - CPU / Unified Memory: Snelheid = 55% van RAM, Intelligentie = 65% van RAM
-    # - Aparte GPU (>= 4 GB VRAM): Snelheid = 80% van VRAM, Intelligentie = 90% van VRAM
+    # Veilig geheugenbudget:
+    # - CPU / Unified Memory: max. 65% van RAM
+    # - Aparte GPU (>= 4 GB VRAM): max. 90% van VRAM
     if is_dedicated_gpu:
-        budget_speed_gb = round(vram_gb * 0.80, 1)
-        budget_intel_gb = round(vram_gb * 0.90, 1)
+        budget_gb = round(vram_gb * 0.90, 1)
     else:
-        budget_speed_gb = round(ram_gb * 0.55, 1)
-        budget_intel_gb = round(ram_gb * 0.65, 1)
+        budget_gb = round(ram_gb * 0.65, 1)
 
     return {
         "os": f"{os_name} ({arch})",
@@ -158,14 +156,13 @@ def scan_hardware():
         "gpu_name": gpu_name,
         "vram_gb": vram_gb,
         "is_dedicated_gpu": is_dedicated_gpu,
-        "budget_speed_gb": budget_speed_gb,
-        "budget_intel_gb": budget_intel_gb,
+        "budget_gb": budget_gb,
         "free_disk_gb": free_disk_gb,
         "has_ollama": shutil.which("ollama") is not None,
     }
 
 
-def select_role_trio(matching, pref):
+def select_role_trio(matching):
     """Selecteer tot 3 modellen met vaste rollen: Aanbevolen, Sneller, Maximale capaciteit/MoE."""
     if not matching:
         return []
@@ -174,8 +171,6 @@ def select_role_trio(matching, pref):
     trio = []
 
     def score_key(m):
-        if pref == "1":
-            return (m["speed_score"], m["quality_score"], -get_min_memory_gb(m))
         return (m["quality_score"], m["speed_score"], get_min_memory_gb(m))
 
     # 1. Aanbevolen (beste totaalbalans)
@@ -273,7 +268,7 @@ def check_weekly_update(config, hw, state):
 
     candidates = [
         m for m in config["models"]
-        if m["category"] == category and get_min_memory_gb(m) <= hw["budget_intel_gb"]
+        if m["category"] == category and get_min_memory_gb(m) <= hw["budget_gb"]
     ]
     if not candidates:
         return
@@ -338,9 +333,9 @@ def main():
     print(f"  • RAM          : {hw['ram_gb']} GB")
     print(f"  • GPU / Geheugen: {hw['gpu_name']} ({hw['vram_gb']} GB)" if hw["vram_gb"] > 0 else f"  • GPU          : {hw['gpu_name']}")
     if hw["is_dedicated_gpu"]:
-        print(f"  • Model-budget : ~{hw['budget_speed_gb']} GB (snelheid, 80% VRAM) / ~{hw['budget_intel_gb']} GB (intelligentie, 90% VRAM)")
+        print(f"  • Model-budget : ~{hw['budget_gb']} GB beschikbaar (90% VRAM)")
     else:
-        print(f"  • Model-budget : ~{hw['budget_speed_gb']} GB (snelheid, 55% RAM) / ~{hw['budget_intel_gb']} GB (intelligentie, 65% RAM)")
+        print(f"  • Model-budget : ~{hw['budget_gb']} GB beschikbaar (65% RAM)")
     print(f"  • Vrije opslag : {hw['free_disk_gb']} GB")
 
     if not hw["has_ollama"]:
@@ -360,13 +355,7 @@ def main():
     cat_choice = input("Kies een nummer (1-5) [standaard 1]: ").strip() or "1"
     category_key, category_label = CATEGORIES.get(cat_choice, CATEGORIES["1"])
 
-    print("\n[3] Wat vind je belangrijker?")
-    print(f"  1. Maximale snelheid (direct antwoord, budget max. ~{hw['budget_speed_gb']} GB)")
-    print(f"  2. Hoogste slimheid & kwaliteit (mag iets rustiger denken, budget max. ~{hw['budget_intel_gb']} GB)")
-    pref = input("Kies 1 of 2 [standaard 2]: ").strip() or "2"
-
-    budget_gb = hw["budget_speed_gb"] if pref == "1" else hw["budget_intel_gb"]
-    pref_label = "Snelheid" if pref == "1" else "Intelligentie"
+    budget_gb = hw["budget_gb"]
 
     # Streng filteren op categorie en geheugenbudget
     matching = [
@@ -380,9 +369,9 @@ def main():
         matching = sorted(all_in_cat, key=get_min_memory_gb)[:1]
         print(f"\n⚠️  Je geheugenbudget (~{budget_gb} GB) is aan de krappe kant; hier is het lichtste beschikbare model:")
 
-    trio = select_role_trio(matching, pref)
+    trio = select_role_trio(matching)
 
-    print(f"\n🏆 Top {len(trio)} voor '{category_label}' — voorkeur: {pref_label} (max. ~{budget_gb} GB):")
+    print(f"\n🏆 Top {len(trio)} voor '{category_label}' op jouw pc (max. ~{budget_gb} GB):")
     print("-" * 64)
     for idx, (role_label, m) in enumerate(trio, start=1):
         mem = get_min_memory_gb(m)
