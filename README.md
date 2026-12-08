@@ -13,12 +13,10 @@ Voor elke categorie en voorkeur (*Snelheid* = `55%` RAM-budget, *Intelligentie* 
 
 ## Gebruik (zonder Python)
 
-### Windows (PowerShell — standaard aanwezig)
-1. Open **PowerShell** in deze map.
-2. Start de keuzehulp:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\keuzehulp.ps1
-   ```
+### Windows (zonder Python — dubbelklikken)
+1. Pak de `.zip` uit en open de map.
+2. Dubbelklik op **`keuzehulp.bat`**.
+   *(Dat bestand start automatisch `keuzehulp.ps1` zonder dat je PowerShell-commando's hoeft te typen.)*
 
 ### macOS & Linux (Terminal — standaard aanwezig)
 1. Open **Terminal** in deze map.
