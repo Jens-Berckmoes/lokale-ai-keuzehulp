@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import json
-import os
 import platform
 import random
 import shutil
@@ -22,6 +21,10 @@ CATEGORIES = {
     "4": ("voice", "Voice-to-Text & spraakworkflows"),
     "5": ("muziek", "Muziek & audio-generatie"),
 }
+
+
+def get_min_memory_gb(model):
+    return float(model.get("min_memory_gb", model.get("min_vram_gb", 0)))
 
 
 def load_models_config():
@@ -80,10 +83,14 @@ def scan_hardware():
     gpu_name = "Geen aparte GPU gedetecteerd (CPU-modus)"
     vram_gb = 0.0
     is_apple_silicon = False
+    is_dedicated_gpu = False
 
     # RAM ophalen
     if os_name == "Windows":
-        out = run_cmd(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory"])
+        out = run_cmd([
+            "powershell", "-NoProfile", "-Command",
+            "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory"
+        ])
         if out.isdigit():
             ram_gb = round(int(out) / (1024**3), 1)
     elif os_name == "Darwin":
@@ -94,11 +101,10 @@ def scan_hardware():
         if "Apple" in chip or arch == "arm64":
             is_apple_silicon = True
             gpu_name = f"{chip or 'Apple Silicon'} (Unified Memory)"
-            # Apple Silicon kan ~70% van RAM als VRAM gebruiken
-            vram_gb = round(ram_gb * 0.7, 1)
+            vram_gb = round(ram_gb * 0.65, 1)
     else:  # Linux
         try:
-            with open("/proc/meminfo", "r") as f:
+            with open("/proc/meminfo", "r", encoding="utf-8") as f:
                 for line in f:
                     if line.startswith("MemTotal:"):
                         kb = int(line.split()[1])
@@ -107,7 +113,7 @@ def scan_hardware():
         except Exception:
             pass
 
-    # NVIDIA GPU check (Windows & Linux)
+    # NVIDIA / aparte GPU check (Windows & Linux)
     if not is_apple_silicon:
         nv = run_cmd(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"])
         if nv:
@@ -115,6 +121,8 @@ def scan_hardware():
             if len(parts) == 2 and parts[1].isdigit():
                 gpu_name = parts[0]
                 vram_gb = round(int(parts[1]) / 1024, 1)
+                if vram_gb >= 4:
+                    is_dedicated_gpu = True
         elif os_name == "Windows":
             wmi = run_cmd([
                 "powershell", "-NoProfile", "-Command",
@@ -127,24 +135,106 @@ def scan_hardware():
                     adapter_ram = info.get("AdapterRAM") or 0
                     if adapter_ram > 0:
                         vram_gb = round(adapter_ram / (1024**3), 1)
+                        if vram_gb >= 4:
+                            is_dedicated_gpu = True
                 except Exception:
                     pass
 
-    # Vrije schijfruimte
     free_disk_gb = round(shutil.disk_usage(Path.home()).free / (1024**3), 1)
 
-    # Effectief budget voor modellen (als geen aparte GPU, gebruik max 55% van systeem-RAM)
-    effective_budget_gb = vram_gb if vram_gb >= 4 else round(ram_gb * 0.55, 1)
+    # Geheugenbudget per voorkeur:
+    # - CPU / Unified Memory: Snelheid = 55% van RAM, Intelligentie = 65% van RAM
+    # - Aparte GPU (>= 4 GB VRAM): Snelheid = 80% van VRAM, Intelligentie = 90% van VRAM
+    if is_dedicated_gpu:
+        budget_speed_gb = round(vram_gb * 0.80, 1)
+        budget_intel_gb = round(vram_gb * 0.90, 1)
+    else:
+        budget_speed_gb = round(ram_gb * 0.55, 1)
+        budget_intel_gb = round(ram_gb * 0.65, 1)
 
     return {
         "os": f"{os_name} ({arch})",
         "ram_gb": ram_gb,
         "gpu_name": gpu_name,
         "vram_gb": vram_gb,
-        "effective_budget_gb": effective_budget_gb,
+        "is_dedicated_gpu": is_dedicated_gpu,
+        "budget_speed_gb": budget_speed_gb,
+        "budget_intel_gb": budget_intel_gb,
         "free_disk_gb": free_disk_gb,
         "has_ollama": shutil.which("ollama") is not None,
     }
+
+
+def select_role_trio(matching, pref):
+    """Selecteer tot 3 modellen met vaste rollen: Aanbevolen, Sneller, Maximale capaciteit/MoE."""
+    if not matching:
+        return []
+
+    used_ids = set()
+    trio = []
+
+    def score_key(m):
+        if pref == "1":
+            return (m["speed_score"], m["quality_score"], -get_min_memory_gb(m))
+        return (m["quality_score"], m["speed_score"], get_min_memory_gb(m))
+
+    # 1. Aanbevolen (beste totaalbalans)
+    rec_pool = [m for m in matching if m.get("role_badge") == "recommended"]
+    if rec_pool:
+        rec = sorted(rec_pool, key=score_key, reverse=True)[0]
+    else:
+        rec = sorted(matching, key=score_key, reverse=True)[0]
+    trio.append(("⭐ Aanbevolen", rec))
+    used_ids.add(rec["id"])
+
+    # 2. Sneller / lichter alternatief
+    remaining = [m for m in matching if m["id"] not in used_ids]
+    faster_pool = [m for m in remaining if m.get("role_badge") == "faster"]
+    if not faster_pool:
+        faster_pool = [m for m in remaining if get_min_memory_gb(m) < get_min_memory_gb(rec)]
+    if faster_pool:
+        faster = sorted(
+            faster_pool,
+            key=lambda m: (m["quality_score"], m["speed_score"], -get_min_memory_gb(m)),
+            reverse=True,
+        )[0]
+        trio.append(("⚡ Sneller alternatief", faster))
+        used_ids.add(faster["id"])
+
+    # 3. Zwaarder / MoE / maximale capaciteit
+    remaining = [m for m in matching if m["id"] not in used_ids]
+    heavy_pool = [m for m in remaining if m.get("role_badge") in ("moe", "smarter")]
+    if not heavy_pool:
+        heavy_pool = remaining
+    if heavy_pool:
+        heavy = sorted(
+            heavy_pool,
+            key=lambda m: (
+                m["quality_score"],
+                1 if m.get("role_badge") == "moe" else 0,
+                m["speed_score"],
+                get_min_memory_gb(m),
+            ),
+            reverse=True,
+        )[0]
+        if heavy.get("role_badge") == "moe":
+            badge = "🧠 Maximale capaciteit (MoE)"
+        elif heavy.get("role_badge") == "smarter" or get_min_memory_gb(heavy) > get_min_memory_gb(rec):
+            badge = "🧠 Maximale capaciteit"
+        else:
+            badge = "🔹 Alternatief"
+        trio.append((badge, heavy))
+        used_ids.add(heavy["id"])
+
+    # Vul eventueel aan tot 3 als er nog ongebruikte passende modellen zijn
+    if len(trio) < 3:
+        for m in sorted([x for x in matching if x["id"] not in used_ids], key=score_key, reverse=True):
+            trio.append(("🔹 Alternatief", m))
+            used_ids.add(m["id"])
+            if len(trio) == 3:
+                break
+
+    return trio
 
 
 def get_installed_ollama_models():
@@ -183,7 +273,7 @@ def check_weekly_update(config, hw, state):
 
     candidates = [
         m for m in config["models"]
-        if m["category"] == category and m["min_vram_gb"] <= hw["effective_budget_gb"]
+        if m["category"] == category and get_min_memory_gb(m) <= hw["budget_intel_gb"]
     ]
     if not candidates:
         return
@@ -235,9 +325,9 @@ def install_model(model, state, config):
 
 
 def main():
-    print("=" * 60)
+    print("=" * 64)
     print("  LOKALE AI KEUZEHULP — Vind jouw ideale lokale model")
-    print("=" * 60)
+    print("=" * 64)
 
     config = load_models_config()
     state = load_state()
@@ -246,8 +336,11 @@ def main():
     print("\n[1] Hardware-scan voltooid:")
     print(f"  • Systeem      : {hw['os']}")
     print(f"  • RAM          : {hw['ram_gb']} GB")
-    print(f"  • GPU / Geheugen: {hw['gpu_name']} ({hw['vram_gb']} GB VRAM)" if hw["vram_gb"] > 0 else f"  • GPU          : {hw['gpu_name']}")
-    print(f"  • Model-budget : ~{hw['effective_budget_gb']} GB beschikbaar voor modellen")
+    print(f"  • GPU / Geheugen: {hw['gpu_name']} ({hw['vram_gb']} GB)" if hw["vram_gb"] > 0 else f"  • GPU          : {hw['gpu_name']}")
+    if hw["is_dedicated_gpu"]:
+        print(f"  • Model-budget : ~{hw['budget_speed_gb']} GB (snelheid, 80% VRAM) / ~{hw['budget_intel_gb']} GB (intelligentie, 90% VRAM)")
+    else:
+        print(f"  • Model-budget : ~{hw['budget_speed_gb']} GB (snelheid, 55% RAM) / ~{hw['budget_intel_gb']} GB (intelligentie, 65% RAM)")
     print(f"  • Vrije opslag : {hw['free_disk_gb']} GB")
 
     if not hw["has_ollama"]:
@@ -268,41 +361,43 @@ def main():
     category_key, category_label = CATEGORIES.get(cat_choice, CATEGORIES["1"])
 
     print("\n[3] Wat vind je belangrijker?")
-    print("  1. Maximale snelheid (direct antwoord)")
-    print("  2. Hoogste slimheid & kwaliteit (mag iets rustiger denken)")
+    print(f"  1. Maximale snelheid (direct antwoord, budget max. ~{hw['budget_speed_gb']} GB)")
+    print(f"  2. Hoogste slimheid & kwaliteit (mag iets rustiger denken, budget max. ~{hw['budget_intel_gb']} GB)")
     pref = input("Kies 1 of 2 [standaard 2]: ").strip() or "2"
 
-    # Filter modellen op categorie en hardwarebudget
+    budget_gb = hw["budget_speed_gb"] if pref == "1" else hw["budget_intel_gb"]
+    pref_label = "Snelheid" if pref == "1" else "Intelligentie"
+
+    # Streng filteren op categorie en geheugenbudget
     matching = [
         m for m in config["models"]
-        if m["category"] == category_key and m["min_vram_gb"] <= hw["effective_budget_gb"]
+        if m["category"] == category_key and get_min_memory_gb(m) <= budget_gb
     ]
 
     # Fallback als pc zeer weinig geheugen heeft: toon lichtste model in categorie
     if not matching:
         all_in_cat = [m for m in config["models"] if m["category"] == category_key]
-        matching = sorted(all_in_cat, key=lambda x: x["min_vram_gb"])[:1]
-        print("\n⚠️  Je geheugen is aan de krappe kant; hier is het lichtste beschikbare model:")
+        matching = sorted(all_in_cat, key=get_min_memory_gb)[:1]
+        print(f"\n⚠️  Je geheugenbudget (~{budget_gb} GB) is aan de krappe kant; hier is het lichtste beschikbare model:")
 
-    if pref == "1":
-        ranked = sorted(matching, key=lambda x: (x["speed_score"], x["quality_score"]), reverse=True)[:3]
-    else:
-        ranked = sorted(matching, key=lambda x: (x["quality_score"], x["speed_score"]), reverse=True)[:3]
+    trio = select_role_trio(matching, pref)
 
-    print(f"\n🏆 Top {len(ranked)} voor '{category_label}' op jouw pc:")
-    print("-" * 60)
-    for idx, m in enumerate(ranked, start=1):
-        print(f"#{idx}  {m['name']}  (min. ~{m['min_vram_gb']} GB geheugen)")
-        print(f"    {m['summary']}")
-        print(f"    💡 Tip: {m['pro_tip']}")
+    print(f"\n🏆 Top {len(trio)} voor '{category_label}' — voorkeur: {pref_label} (max. ~{budget_gb} GB):")
+    print("-" * 64)
+    for idx, (role_label, m) in enumerate(trio, start=1):
+        mem = get_min_memory_gb(m)
+        why = m.get("why_included") or m.get("summary", "")
+        print(f"{role_label} — #{idx} {m['name']} (~{mem:g} GB)")
+        print(f"    Waarom deze : {why}")
+        print(f"    💡 Tip      : {m['pro_tip']}")
         if hw["has_ollama"]:
-            print(f"    Commando: ollama pull {m['ollama_tag']}")
+            print(f"    Commando    : ollama pull {m['ollama_tag']}")
         print()
 
-    if hw["has_ollama"] and ranked:
-        pick = input(f"Wil je er meteen eentje proberen? Kies 1-{len(ranked)} om te installeren (of Enter om te stoppen): ").strip()
-        if pick.isdigit() and 1 <= int(pick) <= len(ranked):
-            chosen = ranked[int(pick) - 1]
+    if hw["has_ollama"] and trio:
+        pick = input(f"Wil je er meteen eentje installeren? Kies 1-{len(trio)} (of Enter om te stoppen): ").strip()
+        if pick.isdigit() and 1 <= int(pick) <= len(trio):
+            _, chosen = trio[int(pick) - 1]
             install_model(chosen, state, config)
     elif not hw["has_ollama"]:
         print("ℹ️  Installeer Ollama via https://ollama.com/download en start keuzehulp.py opnieuw om een model te downloaden.")
